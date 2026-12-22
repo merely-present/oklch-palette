@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OKLCH Palette</title>
+<style>
+:root{--text-primary:#202023;--text-secondary:#626268;--border:#d4d4d8;--surface:#fafafa;--surface-raised:#fff;--surface-muted:#efeff0;--danger:#c73e3e;--radius:10px;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text-primary);font:16px/1.5 ui-sans-serif,system-ui,sans-serif}
+input,button,select,textarea{font:inherit}
+#oklch-palette-widget{width:min(1180px,100%);margin:0 auto;padding:24px 16px}
+.page-title{margin:0 0 24px;font-size:24px;line-height:32px;font-weight:500}
+.section{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border);min-width:0}
+.section:last-child{padding-bottom:0;margin-bottom:0;border-bottom:0}
+.section h2{margin:0 0 12px;font-size:17px;font-weight:500}
+#controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-bottom:16px}
+#controls label{display:grid;gap:4px;font-size:14px;color:var(--text-secondary)}
+#controls input[type=number]{width:100%;min-width:0;height:44px;padding:8px 12px;color:var(--text-primary);background:transparent;border:1px solid var(--border);border-radius:var(--radius)}
+#controls input:disabled{opacity:.45;cursor:not-allowed}
+.full-rainbow{display:flex!important;flex-direction:row;align-items:center;gap:8px!important;min-height:44px;padding-top:20px;color:var(--text-primary)!important;cursor:pointer}
+.full-rainbow input{width:20px;height:20px;margin:0;accent-color:var(--text-primary)}
+.match-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:16px}
+#colour-input{min-width:0;height:44px;padding:8px 12px;color:var(--text-primary);background:transparent;border:1px solid var(--border);border-radius:var(--radius)}
+#colour-input[aria-invalid=true],#preset-json[aria-invalid=true]{border-color:var(--danger)}
+.match-button,.preset-button,.copy-button{min-height:44px;padding:8px 12px;color:var(--text-primary);background:transparent;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer}
+.match-button:hover:not(:disabled),.preset-button:hover,.copy-button:hover{background:var(--surface-muted)}
+.match-button:disabled{opacity:.4;cursor:not-allowed}
+#presets{display:flex;flex-wrap:wrap;gap:8px}
+.json-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.json-header label{font-size:14px;font-weight:500;margin-right:auto}
+#preset-json{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:176px;padding:8px 12px;resize:vertical;color:var(--text-primary);background:transparent;border:1px solid var(--border);border-radius:var(--radius);font-family:var(--mono);font-size:12px;line-height:20px}
+input:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:0!important;border:1px solid var(--text-primary)!important}
+#colour-input[aria-invalid=true]:focus-visible,#preset-json[aria-invalid=true]:focus-visible{border-color:var(--danger)!important}
+#stripes{position:relative;display:flex;width:100%;height:96px;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--radius)}
+.stripe{position:relative;flex:1;min-width:0;height:100%;padding:0;border:0;cursor:pointer}
+.stripe:first-of-type{border-radius:var(--radius) 0 0 var(--radius)}
+.stripe:last-of-type{border-radius:0 var(--radius) var(--radius) 0}
+.stripe:hover,.stripe:focus-visible{z-index:1;box-shadow:inset 0 0 0 2px rgba(255,255,255,.65)}
+#tooltip{position:absolute;z-index:2;top:0;left:0;width:max-content;max-width:240px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-raised);color:var(--text-primary);font-size:12px;line-height:16px;text-align:center;white-space:pre-line;overflow-wrap:anywhere;opacity:0;visibility:hidden;pointer-events:none}
+#tooltip[data-visible=true]{opacity:1;visibility:visible}
+#table-scroll{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);scrollbar-width:thin}
+#copy-table{width:100%;min-width:820px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+#copy-table th{height:88px;padding:4px 8px;text-align:left;font-size:14px;font-weight:500;border-bottom:1px solid var(--border);border-right:1px solid var(--border)}
+#copy-table th:last-child,#copy-table td:last-child{border-right:0}
+#copy-table th:first-child .column-title{grid-column:auto}
+#copy-table th:first-child .format-select{grid-column:1/-1}
+#copy-table th:first-child .copy-button{grid-column:1/-1;justify-self:start}
+#copy-table td{vertical-align:top;padding:0 8px;border-right:1px solid var(--border)}
+.column-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;min-height:76px}
+.column-title{grid-column:1/-1;font-size:14px;font-weight:500}
+.format-select{min-width:0;max-width:100%;min-height:44px;padding:4px;color:var(--text-primary);background:transparent;border:1px solid transparent;border-radius:6px;font-size:14px;font-weight:400;cursor:pointer}
+.format-select:hover{background:var(--surface-muted)}
+.format-select option{color:var(--text-primary);background:var(--surface-raised)}
+.table-line{display:flex;align-items:center;height:32px;border-bottom:1px solid var(--border);white-space:nowrap}
+.table-line:last-child{border-bottom:0}
+.colour-mark{gap:8px;font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.colour-swatch{flex:0 0 20px;width:20px;height:20px;border:1px solid var(--border);border-radius:4px}
+.editable-column{display:block;outline:0;cursor:text;user-select:text;font-family:var(--mono);font-size:12px;line-height:32px;white-space:pre}
+.editable-column:focus{background:var(--surface-muted);box-shadow:inset 0 0 0 1px var(--text-primary)}
+@media(max-width:480px){.match-row{grid-template-columns:1fr 1fr}#colour-input{grid-column:1/-1}.json-header{flex-wrap:wrap}.json-header label{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="oklch-palette-widget">
+<h1 class="page-title">OKLCH Palette</h1>
+<section class="section" aria-labelledby="inputs-heading">
+<h2 id="inputs-heading">Inputs</h2>
+<div id="controls">
+<label>Colours<input id="count" type="number" min="2" max="48" step="1" value="12" inputmode="numeric"></label>
+<label>Lightness<input id="lightness" type="number" min="0" max="1" step="0.01" value="0.82" inputmode="decimal"></label>
+<label>Chroma<input id="chroma" type="number" min="0" max="0.4" step="0.005" value="0.09" inputmode="decimal"></label>
+<label>Start hue<input id="start-hue" type="number" min="0" max="359.99" step="0.01" value="195.00" inputmode="decimal"></label>
+<label>End hue<input id="end-hue" type="number" min="0" max="359.99" step="0.01" value="315.00" inputmode="decimal"></label>
+<label>Range<input id="hue-range" type="number" min="-359.99" max="359.99" step="0.01" value="120.00" inputmode="decimal"></label>
+<label class="full-rainbow"><input id="full-rainbow" type="checkbox" checked>Full rainbow</label>
+</div>
+<div class="match-row">
+<input id="colour-input" type="text" placeholder="Match a CSS colour: #hex, rgba(), hsl(), oklch()…" aria-label="CSS colour to match" aria-invalid="false" spellcheck="false">
+<button id="set-start" class="match-button" type="button" disabled>Set start</button>
+<button id="set-end" class="match-button" type="button" disabled>Set end</button>
+</div>
+<div class="json-header">
+<label for="preset-json">JSON</label>
+<button id="prettify-preset" class="copy-button" type="button">Prettify</button>
+<button id="minify-preset" class="copy-button" type="button">Minify</button>
+<button id="select-preset" class="copy-button" type="button">Select all</button>
+<button id="copy-preset" class="copy-button" type="button">Copy</button>
+</div>
+<textarea id="preset-json" rows="8" spellcheck="false" aria-label="Editable JSON. Valid JSON applies automatically."></textarea>
+</section>
+<section class="section" aria-labelledby="presets-heading">
+<h2 id="presets-heading">Presets</h2>
+<div id="presets">
+<button class="preset-button" type="button" data-preset="pastel">Pastel rainbow</button>
+<button class="preset-button" type="button" data-preset="soft">Soft</button>
+<button class="preset-button" type="button" data-preset="muted">Muted</button>
+<button class="preset-button" type="button" data-preset="vivid">Vivid</button>
+<button class="preset-button" type="button" data-preset="deep">Deep</button>
+<button class="preset-button" type="button" data-preset="warm">Warm range</button>
+<button class="preset-button" type="button" data-preset="cool">Cool range</button>
+</div>
+</section>
+<section class="section" aria-labelledby="colours-heading">
+<h2 id="colours-heading">Colours</h2>
+<div id="stripes" role="group" aria-label="Colour stripes. Ctrl-click a stripe to copy its codes in table order."><div id="tooltip" role="tooltip"></div></div>
+<div id="table-scroll">
+<table id="copy-table">
+<thead><tr><th scope="col"><div class="column-header"><span class="column-title">Hue</span><select id="hue-format-select" class="format-select" aria-label="Hue unit. Scroll to cycle options."><option>Degrees</option><option>Normalized</option><option>Byte (0–255)</option><option>Radians</option></select><button id="copy-hue" class="copy-button" type="button" aria-label="Copy the entire Hue column">Copy</button></div></th></tr></thead>
+<tbody><tr id="table-body-row"><td id="colour-column"></td></tr></tbody>
+</table>
+</div>
+</section>
+</main>
+<script>
+(()=>{
+const root=document.getElementById('oklch-palette-widget');
+const numericInputs=[...root.querySelectorAll('input[type=number]')];
+const countInput=root.querySelector('#count');
+const lightnessInput=root.querySelector('#lightness');
+const chromaInput=root.querySelector('#chroma');
+const startHueInput=root.querySelector('#start-hue');
+const endHueInput=root.querySelector('#end-hue');
+const hueRangeInput=root.querySelector('#hue-range');
+const fullRainbowInput=root.querySelector('#full-rainbow');
+const colourInput=root.querySelector('#colour-input');
+const setStartButton=root.querySelector('#set-start');
+const setEndButton=root.querySelector('#set-end');
+const presetJsonInput=root.querySelector('#preset-json');
+const selectPresetButton=root.querySelector('#select-preset');
+const prettifyPresetButton=root.querySelector('#prettify-preset');
+const minifyPresetButton=root.querySelector('#minify-preset');
+const copyPresetButton=root.querySelector('#copy-preset');
+const stripes=root.querySelector('#stripes');
+const tooltip=root.querySelector('#tooltip');
+const headerRow=root.querySelector('thead tr');
+const bodyRow=root.querySelector('#table-body-row');
+const colourColumn=root.querySelector('#colour-column');
+const hueFormatSelect=root.querySelector('#hue-format-select');
+const copyHueButton=root.querySelector('#copy-hue');
+const canvas=document.createElement('canvas');
+canvas.width=canvas.height=1;
+const context=canvas.getContext('2d',{colorSpace:'srgb',willReadFrequently:true});
+const clamp=(value,minimum,maximum)=>Math.min(maximum,Math.max(minimum,value));
+const hueLines=[];
+function serializeHue(hue){
+switch(hueFormatSelect.value){
+case'Radians':return(hue*Math.PI/180).toFixed(6);
+case'Normalized':return(hue/360).toFixed(6);
+case'Byte (0–255)':return String(Math.round(hue*255/360));
+default:return`${hue.toFixed(2)}°`;
+}
+}
+function cycleSelectOnWheel(event,select){
+const direction=event.deltaY>0?1:-1;
+const nextIndex=select.selectedIndex+direction;
+if(nextIndex<0||nextIndex>=select.options.length)return;
+event.preventDefault();
+select.selectedIndex=nextIndex;
+render();
+}
+const wrapHue=value=>((value%360)+360)%360;
+function signedRange(startHue,endHue){
+const rawRange=wrapHue(endHue-startHue);
+return rawRange>180?rawRange-360:rawRange;
+}
+function toHsl(red,green,blue){
+const redUnit=red/255,greenUnit=green/255,blueUnit=blue/255;
+const maximum=Math.max(redUnit,greenUnit,blueUnit),minimum=Math.min(redUnit,greenUnit,blueUnit);
+const difference=maximum-minimum,lightness=(maximum+minimum)/2;
+let hue=0,saturation=0;
+if(difference!==0){
+saturation=difference/(1-Math.abs(2*lightness-1));
+if(maximum===redUnit)hue=60*(((greenUnit-blueUnit)/difference)%6);
+else if(maximum===greenUnit)hue=60*((blueUnit-redUnit)/difference+2);
+else hue=60*((redUnit-greenUnit)/difference+4);
+if(hue<0)hue+=360;
+}
+return{hue,saturation:saturation*100,lightness:lightness*100};
+}
+function rgbToOklch(red,green,blue){
+const toLinear=channel=>{const value=channel/255;return value<=0.04045?value/12.92:Math.pow((value+0.055)/1.055,2.4);};
+const linearRed=toLinear(red),linearGreen=toLinear(green),linearBlue=toLinear(blue);
+const longCone=0.4122214708*linearRed+0.5363325363*linearGreen+0.0514459929*linearBlue;
+const mediumCone=0.2119034982*linearRed+0.6806995451*linearGreen+0.1073969566*linearBlue;
+const shortCone=0.0883024619*linearRed+0.2817188376*linearGreen+0.6299787005*linearBlue;
+const longRoot=Math.cbrt(longCone),mediumRoot=Math.cbrt(mediumCone),shortRoot=Math.cbrt(shortCone);
+const lightness=0.2104542553*longRoot+0.793617785*mediumRoot-0.0040720468*shortRoot;
+const axisA=1.9779984951*longRoot-2.428592205*mediumRoot+0.4505937099*shortRoot;
+const axisB=0.0259040371*longRoot+0.7827717662*mediumRoot-0.808675766*shortRoot;
+let hue=Math.atan2(axisB,axisA)*180/Math.PI;
+if(hue<0)hue+=360;
+return{lightness:clamp(lightness,0,1),chroma:clamp(Math.hypot(axisA,axisB),0,0.4),hue};
+}
+function parseColour(value){
+const trimmed=value.trim();
+if(!trimmed||!CSS.supports('color',trimmed))return null;
+try{
+context.clearRect(0,0,1,1);
+context.fillStyle='#000000';
+context.fillStyle=trimmed;
+context.fillRect(0,0,1,1);
+const[red,green,blue]=context.getImageData(0,0,1,1).data;
+return rgbToOklch(red,green,blue);
+}catch{return null;}
+}
+const codeFormats=[
+{label:'Bash',serialize:({red,green,blue})=>`\\e[38;2;${red};${green};${blue}m`},
+{label:'ANSI',serialize:({red,green,blue})=>`\\x1b[38;2;${red};${green};${blue}m`},
+{label:'Python',serialize:({red,green,blue})=>`\\033[38;2;${red};${green};${blue}m`},
+{label:'JavaScript',serialize:({red,green,blue})=>`\\x1b[38;2;${red};${green};${blue}m`},
+{label:'Rust',serialize:({red,green,blue})=>`\\x1b[38;2;${red};${green};${blue}m`},
+{label:'C',serialize:({red,green,blue})=>`\\x1b[38;2;${red};${green};${blue}m`},
+{label:'Go',serialize:({red,green,blue})=>`\\x1b[38;2;${red};${green};${blue}m`}
+];
+const colourFormats=[
+{label:'RGB',serialize:({red,green,blue})=>`rgb(${red},${green},${blue})`},
+{label:'RGBA',serialize:({red,green,blue})=>`rgba(${red},${green},${blue},1)`},
+{label:'HSL',serialize:({red,green,blue})=>{const hsl=toHsl(red,green,blue);return`hsl(${hsl.hue.toFixed(2)},${hsl.saturation.toFixed(2)}%,${hsl.lightness.toFixed(2)}%)`;}},
+{label:'OKLCH',serialize:({lightness,chroma,hueText})=>`oklch(${lightness} ${chroma} ${hueText})`}
+];
+async function copyText(text){
+if(navigator.clipboard&&navigator.clipboard.writeText){
+try{await navigator.clipboard.writeText(text);return;}catch{}
+}
+const temporary=document.createElement('textarea');
+temporary.value=text;
+temporary.style.position='absolute';
+temporary.style.left='-9999px';
+root.append(temporary);
+temporary.select();
+document.execCommand('copy');
+temporary.remove();
+}
+function makeColumn(title,formatSelect,label){
+const header=document.createElement('th');
+header.scope='col';
+const headerLayout=document.createElement('div');
+headerLayout.className='column-header';
+const heading=document.createElement('span');
+heading.className='column-title';
+heading.textContent=title;
+const button=document.createElement('button');
+button.type='button';
+button.className='copy-button';
+button.textContent='Copy';
+button.setAttribute('aria-label',`Copy the entire ${label} column`);
+headerLayout.append(heading,formatSelect,button);
+header.append(headerLayout);
+headerRow.append(header);
+const cell=document.createElement('td');
+const editable=document.createElement('div');
+editable.className='editable-column';
+editable.contentEditable='plaintext-only';
+editable.spellcheck=false;
+editable.setAttribute('role','textbox');
+editable.setAttribute('aria-readonly','true');
+editable.setAttribute('aria-label',`${label} column. Ctrl-A selects only this column.`);
+editable.addEventListener('beforeinput',event=>event.preventDefault());
+editable.addEventListener('paste',event=>event.preventDefault());
+editable.addEventListener('drop',event=>event.preventDefault());
+cell.append(editable);
+bodyRow.append(cell);
+const column={button,editable,lines:[]};
+button.addEventListener('click',async()=>{
+await copyText(column.lines.join('\n'));
+button.textContent='Copied';
+setTimeout(()=>button.textContent='Copy',1200);
+});
+return column;
+}
+const languageSelect=document.createElement('select');
+languageSelect.id='language-select';
+languageSelect.className='format-select';
+languageSelect.setAttribute('aria-label','Terminal output format. Scroll to cycle options.');
+codeFormats.forEach(format=>{
+const option=document.createElement('option');
+option.textContent=format.label;
+languageSelect.append(option);
+});
+const codeColumn=makeColumn('Terminal Output',languageSelect,'Terminal Output');
+const cssFormatSelect=document.createElement('select');
+cssFormatSelect.id='css-format-select';
+cssFormatSelect.className='format-select';
+cssFormatSelect.setAttribute('aria-label','CSS colour format. Scroll to cycle options.');
+colourFormats.forEach(format=>{
+const option=document.createElement('option');
+option.textContent=format.label;
+cssFormatSelect.append(option);
+});
+const cssColumn=makeColumn('CSS',cssFormatSelect,'CSS');
+const allColumns=[codeColumn,cssColumn];
+const presets={
+pastel:{count:12,lightness:0.82,chroma:0.09,startHue:195,endHue:315,fullRainbow:true,language:'Bash'},
+soft:{count:10,lightness:0.88,chroma:0.055,startHue:195,endHue:315,fullRainbow:true,language:'Bash'},
+muted:{count:10,lightness:0.72,chroma:0.07,startHue:195,endHue:315,fullRainbow:true,language:'Bash'},
+vivid:{count:12,lightness:0.65,chroma:0.16,startHue:195,endHue:315,fullRainbow:true,language:'Bash'},
+deep:{count:12,lightness:0.48,chroma:0.12,startHue:195,endHue:315,fullRainbow:true,language:'Bash'},
+warm:{count:7,lightness:0.75,chroma:0.13,startHue:10,endHue:145,fullRainbow:false,language:'Bash'},
+cool:{count:7,lightness:0.75,chroma:0.12,startHue:165,endHue:320,fullRainbow:false,language:'Bash'}
+};
+function readInputs(){
+return{
+count:Math.round(clamp(Number(countInput.value),2,48)),
+lightness:clamp(Number(lightnessInput.value),0,1),
+chroma:clamp(Number(chromaInput.value),0,0.4),
+startHue:wrapHue(Number(startHueInput.value)),
+endHue:wrapHue(Number(endHueInput.value)),
+range:clamp(Number(hueRangeInput.value),-359.99,359.99),
+fullRainbow:fullRainbowInput.checked,
+language:codeFormats[languageSelect.selectedIndex].label,
+cssFormat:colourFormats[cssFormatSelect.selectedIndex].label,
+hueFormat:hueFormatSelect.value
+};
+}
+function presetJson(settings,pretty=true){
+return JSON.stringify({
+count:settings.count,
+lightness:settings.lightness,
+chroma:settings.chroma,
+startHue:Number(settings.startHue.toFixed(2)),
+endHue:Number(settings.endHue.toFixed(2)),
+range:Number(signedRange(settings.startHue,settings.endHue).toFixed(2)),
+fullRainbow:settings.fullRainbow,
+language:settings.language,
+cssFormat:settings.cssFormat,
+hueFormat:settings.hueFormat
+},null,pretty?2:0);
+}
+function applySettings(settings,updateJson=true){
+countInput.value=settings.count;
+lightnessInput.value=settings.lightness;
+chromaInput.value=settings.chroma;
+startHueInput.value=settings.startHue.toFixed(2);
+endHueInput.value=settings.endHue.toFixed(2);
+hueRangeInput.value=signedRange(settings.startHue,settings.endHue).toFixed(2);
+fullRainbowInput.checked=settings.fullRainbow;
+endHueInput.disabled=false;
+const languageIndex=codeFormats.findIndex(format=>format.label===settings.language);
+languageSelect.selectedIndex=languageIndex<0?0:languageIndex;
+const cssFormatIndex=colourFormats.findIndex(format=>format.label===(settings.cssFormat||'RGB'));
+cssFormatSelect.selectedIndex=cssFormatIndex<0?0:cssFormatIndex;
+const hueFormatIndex=[...hueFormatSelect.options].findIndex(option=>option.value===(settings.hueFormat||'Degrees'));
+hueFormatSelect.selectedIndex=hueFormatIndex<0?0:hueFormatIndex;
+render(updateJson);
+}
+function positionTooltip(stripe){
+const containerBounds=stripes.getBoundingClientRect();
+const stripeBounds=stripe.getBoundingClientRect();
+const contentLeft=containerBounds.left+stripes.clientLeft;
+const contentWidth=stripes.clientWidth;
+const desiredLeft=stripeBounds.left-contentLeft+(stripeBounds.width-tooltip.offsetWidth)/2;
+const maximumLeft=Math.max(0,contentWidth-tooltip.offsetWidth);
+tooltip.style.left=`${clamp(desiredLeft,0,maximumLeft)}px`;
+tooltip.style.top=`${-tooltip.offsetHeight-8}px`;
+}
+function showTooltip(stripe,text){
+tooltip.textContent=text;
+tooltip.dataset.visible='true';
+tooltip.style.left='0px';
+positionTooltip(stripe);
+}
+function hideTooltip(){tooltip.dataset.visible='false';}
+function render(updateJson=true){
+if(numericInputs.some(input=>input.value===''||!input.validity.valid))return;
+hideTooltip();
+const settings=readInputs();
+const{count,lightness,chroma,startHue,endHue,fullRainbow}=settings;
+const activeCodeFormat=codeFormats[languageSelect.selectedIndex];
+const activeCssFormat=colourFormats[cssFormatSelect.selectedIndex];
+codeColumn.button.setAttribute('aria-label',`Copy the entire Terminal Output column as ${activeCodeFormat.label}`);
+codeColumn.editable.setAttribute('aria-label',`Terminal Output column as ${activeCodeFormat.label}. Ctrl-A selects only this column.`);
+cssColumn.button.setAttribute('aria-label',`Copy the entire CSS column as ${activeCssFormat.label}`);
+cssColumn.editable.setAttribute('aria-label',`CSS column as ${activeCssFormat.label}. Ctrl-A selects only this column.`);
+stripes.querySelectorAll('.stripe').forEach(stripe=>stripe.remove());
+colourColumn.replaceChildren();
+hueLines.length=0;
+allColumns.forEach(column=>{column.lines=[];column.editable.replaceChildren();});
+let range=360;
+if(!fullRainbow){
+range=endHue-startHue;
+if(range<0)range+=360;
+}
+for(let index=0;index<count;index++){
+const offset=fullRainbow?index*360/count:range*index/(count-1);
+const hue=(startHue+offset)%360;
+const hueText=((Math.round(hue*100)/100)%360).toFixed(2);
+const colour=`oklch(${lightness} ${chroma} ${hue})`;
+context.fillStyle=colour;
+context.fillRect(0,0,1,1);
+const[red,green,blue]=context.getImageData(0,0,1,1).data;
+const values={red,green,blue,lightness,chroma,hueText};
+const allValues=[activeCodeFormat.serialize(values),activeCssFormat.serialize(values)];
+const mark=document.createElement('div');
+mark.className='table-line colour-mark';
+const swatch=document.createElement('span');
+swatch.className='colour-swatch';
+swatch.style.background=colour;
+const degree=document.createElement('span');
+degree.textContent=serializeHue(hue);
+mark.append(swatch,degree);
+colourColumn.append(mark);
+hueLines.push(serializeHue(hue));
+allColumns.forEach((column,columnIndex)=>{
+column.lines.push(allValues[columnIndex]);
+const line=document.createElement('div');
+line.className='table-line';
+line.textContent=allValues[columnIndex];
+column.editable.append(line);
+});
+const stripe=document.createElement('button');
+stripe.type='button';
+stripe.className='stripe';
+stripe.style.background=colour;
+const label=`Colour ${index+1} · ${hueText}°`;
+const tooltipText=`${label}\nCtrl+click to copy`;
+stripe.setAttribute('aria-label',`${label}. Ctrl-click to copy all codes in table order.`);
+const show=()=>showTooltip(stripe,tooltipText);
+stripe.addEventListener('pointerenter',show);
+stripe.addEventListener('focus',show);
+stripe.addEventListener('pointerleave',hideTooltip);
+stripe.addEventListener('blur',hideTooltip);
+stripe.addEventListener('click',async event=>{
+if(!event.ctrlKey&&!event.metaKey)return;
+await copyText(allValues.join('\n'));
+showTooltip(stripe,`Copied colour ${index+1}\nCtrl+click to copy`);
+setTimeout(()=>{
+if(stripe.matches(':hover')||stripe===document.activeElement)showTooltip(stripe,tooltipText);
+},1200);
+});
+stripes.append(stripe);
+}
+if(updateJson){
+hueRangeInput.value=signedRange(startHue,endHue).toFixed(2);
+presetJsonInput.value=presetJson(settings,true);
+presetJsonInput.setCustomValidity('');
+presetJsonInput.setAttribute('aria-invalid','false');
+}
+}
+languageSelect.addEventListener('change',()=>render());
+languageSelect.addEventListener('wheel',event=>cycleSelectOnWheel(event,languageSelect),{passive:false});
+cssFormatSelect.addEventListener('change',()=>render());
+cssFormatSelect.addEventListener('wheel',event=>cycleSelectOnWheel(event,cssFormatSelect),{passive:false});
+hueFormatSelect.addEventListener('change',()=>render());
+hueFormatSelect.addEventListener('wheel',event=>cycleSelectOnWheel(event,hueFormatSelect),{passive:false});
+copyHueButton.addEventListener('click',async()=>{
+await copyText(hueLines.join('\n'));
+copyHueButton.textContent='Copied';
+setTimeout(()=>copyHueButton.textContent='Copy',1200);
+});
+root.querySelectorAll('[data-preset]').forEach(button=>{
+button.addEventListener('click',()=>applySettings(presets[button.dataset.preset]));
+});
+fullRainbowInput.addEventListener('change',()=>render());
+function updateEndFromStart(){
+if(!startHueInput.validity.valid||!hueRangeInput.validity.valid||startHueInput.value===''||hueRangeInput.value==='')return;
+const startHue=wrapHue(Number(startHueInput.value));
+const range=clamp(Number(hueRangeInput.value),-359.99,359.99);
+endHueInput.value=wrapHue(startHue+range).toFixed(2);
+}
+function updateRangeFromEnd(){
+if(!startHueInput.validity.valid||!endHueInput.validity.valid||startHueInput.value===''||endHueInput.value==='')return;
+const startHue=wrapHue(Number(startHueInput.value));
+const endHue=wrapHue(Number(endHueInput.value));
+hueRangeInput.value=signedRange(startHue,endHue).toFixed(2);
+}
+function updateEndFromRange(){
+if(!startHueInput.validity.valid||!hueRangeInput.validity.valid||startHueInput.value===''||hueRangeInput.value==='')return;
+const startHue=wrapHue(Number(startHueInput.value));
+const range=clamp(Number(hueRangeInput.value),-359.99,359.99);
+endHueInput.value=wrapHue(startHue+range).toFixed(2);
+fullRainbowInput.checked=false;
+}
+startHueInput.addEventListener('input',()=>{
+if(fullRainbowInput.checked)updateEndFromStart();
+else updateRangeFromEnd();
+});
+endHueInput.addEventListener('input',updateRangeFromEnd);
+hueRangeInput.addEventListener('input',updateEndFromRange);
+numericInputs.forEach(input=>{
+input.addEventListener('input',()=>render());
+input.addEventListener('change',()=>{
+if(numericInputs.some(item=>item.value===''||!item.validity.valid))return;
+const settings=readInputs();
+countInput.value=settings.count;
+lightnessInput.value=settings.lightness;
+chromaInput.value=settings.chroma;
+startHueInput.value=settings.startHue.toFixed(2);
+endHueInput.value=settings.endHue.toFixed(2);
+hueRangeInput.value=signedRange(settings.startHue,settings.endHue).toFixed(2);
+render();
+});
+});
+colourInput.addEventListener('input',()=>{
+const isEmpty=colourInput.value.trim()==='';
+const parsed=parseColour(colourInput.value);
+colourInput.setAttribute('aria-invalid',String(!isEmpty&&!parsed));
+setStartButton.disabled=!parsed;
+setEndButton.disabled=!parsed;
+});
+function matchColour(endpoint){
+const parsed=parseColour(colourInput.value);
+if(!parsed)return;
+const settings=readInputs();
+settings.lightness=Number(parsed.lightness.toFixed(4));
+settings.chroma=Number(parsed.chroma.toFixed(4));
+if(endpoint==='start')settings.startHue=parsed.hue;
+else{settings.endHue=parsed.hue;settings.fullRainbow=false;}
+applySettings(settings);
+}
+setStartButton.addEventListener('click',()=>matchColour('start'));
+setEndButton.addEventListener('click',()=>matchColour('end'));
+presetJsonInput.addEventListener('input',()=>{
+try{
+const imported=JSON.parse(presetJsonInput.value);
+const numericKeys=['count','lightness','chroma','startHue','endHue'];
+if(!imported||typeof imported!=='object'||Array.isArray(imported))throw new Error('Invalid preset');
+if(!numericKeys.every(key=>typeof imported[key]==='number'&&Number.isFinite(imported[key])))throw new Error('Invalid numbers');
+if(typeof imported.fullRainbow!=='boolean')throw new Error('Invalid rainbow setting');
+if(!codeFormats.some(format=>format.label===imported.language))throw new Error('Unknown language');
+if(imported.cssFormat!==undefined&&!colourFormats.some(format=>format.label===imported.cssFormat))throw new Error('Unknown CSS format');
+if(imported.hueFormat!==undefined&&![...hueFormatSelect.options].some(option=>option.value===imported.hueFormat))throw new Error('Unknown hue format');
+const settings={
+count:Math.round(clamp(imported.count,2,48)),
+lightness:clamp(imported.lightness,0,1),
+chroma:clamp(imported.chroma,0,0.4),
+startHue:wrapHue(imported.startHue),
+endHue:wrapHue(imported.endHue),
+fullRainbow:imported.fullRainbow,
+language:imported.language,
+cssFormat:imported.cssFormat||'RGB',
+hueFormat:imported.hueFormat||'Degrees'
+};
+presetJsonInput.setCustomValidity('');
+presetJsonInput.setAttribute('aria-invalid','false');
+applySettings(settings,false);
+}catch{
+presetJsonInput.setCustomValidity('Enter a complete, valid JSON object.');
+presetJsonInput.setAttribute('aria-invalid','true');
+}
+});
+selectPresetButton.addEventListener('click',()=>{
+presetJsonInput.focus();
+presetJsonInput.select();
+});
+function formatPresetJson(indentation){
+try{
+presetJsonInput.value=JSON.stringify(JSON.parse(presetJsonInput.value),null,indentation);
+presetJsonInput.setCustomValidity('');
+presetJsonInput.setAttribute('aria-invalid','false');
+}catch{
+presetJsonInput.setCustomValidity('Cannot format invalid JSON.');
+presetJsonInput.setAttribute('aria-invalid','true');
+}
+}
+prettifyPresetButton.addEventListener('click',()=>formatPresetJson(2));
+minifyPresetButton.addEventListener('click',()=>formatPresetJson(0));
+copyPresetButton.addEventListener('click',async()=>{
+await copyText(presetJsonInput.value);
+copyPresetButton.textContent='Copied';
+setTimeout(()=>copyPresetButton.textContent='Copy',1200);
+});
+render();
+})();
+</script>
+</body>
+</html>
